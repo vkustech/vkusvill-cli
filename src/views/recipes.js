@@ -5,7 +5,7 @@ import { T, mix } from "../ui/theme.js";
 import { TextInput, ListView, Menu, ChipBar } from "../ui/widgets.js";
 import { image } from "../image.js";
 import * as api from "../api.js";
-import { normalize, qtyStep, plural, decode } from "../product.js";
+import { normalize, qtyStep, plural, decode, ingredients } from "../product.js";
 import { store } from "../store.js";
 import { productView } from "./product.js";
 import { loader } from "./browser.js";
@@ -248,9 +248,11 @@ class RecipesView {
       g.textW(x, y++, "Аллергены: " + it.allergens.map((a) => a.name.toLowerCase()).join(", "), w, { fg: T.orange, bg: T.panel });
       y++;
     }
-    if (y < r.y + r.h - 1) g.text(x, y++, `ИНГРЕДИЕНТЫ · ${it.ingredients?.length ?? 0}`, { fg: T.dim, bold: true, bg: T.panel });
-    for (const ing of it.ingredients ?? []) {
+    const ings = ingredients(it.ingredients);
+    if (y < r.y + r.h - 1) g.text(x, y++, `ИНГРЕДИЕНТЫ · ${ings.filter((i) => !i.section).length}`, { fg: T.dim, bold: true, bg: T.panel });
+    for (const ing of ings) {
       if (y >= r.y + r.h) break;
+      if (ing.section) { g.textW(x, y++, ing.name, w, { fg: T.dim, bold: true, bg: T.panel }); continue; }
       g.text(x, y, "·", { fg: T.green, bg: T.panel });
       g.textW(x + 2, y, ing.name, w - 16, { fg: T.text, bg: T.panel });
       g.textR(x + w, y++, ing.quantity ?? "", { fg: T.dim, bg: T.panel });
@@ -264,8 +266,10 @@ class RecipeView {
   constructor(app, r) {
     this.app = app;
     this.r = r;
-    this.ings = (r.ingredients ?? []).map((i) => ({ ...i, checked: !!i.ids?.length && !SKIP.test(i.name) && !SKIP.test(i.quantity ?? "") }));
+    this.ings = ingredients(r.ingredients).map((i) => ({ ...i, checked: !!i.ids?.length && !SKIP.test(i.name) && !SKIP.test(i.quantity ?? "") }));
     this.list = new ListView();
+    // A recipe may open with a subheading: the cursor starts on the first ingredient
+    this.list.sel = Math.max(0, this.ings.findIndex((i) => !i.section));
     this.scroll = 0;
     this.adding = null;
   }
@@ -314,8 +318,9 @@ class RecipeView {
     } else if (k.name === "up" && this.list.sel <= 0) { this.focus = "button"; return true; }
     if (this.focus !== "button" && this.list.key(k, this.ings.length)) return true;
     const ing = this.ings[this.list.sel];
-    if (k.name === "space" || h === "x") { if (ing) ing.checked = !ing.checked; return true; }
-    if (h === "a") { const all = this.ings.every((i) => i.checked); this.ings.forEach((i) => { i.checked = !all && !!i.ids?.length; }); return true; }
+    if (k.name === "space" || h === "x") { if (ing && !ing.section) ing.checked = !ing.checked; return true; }
+    // Only rows with products count: subheadings and spices without a product are never checked
+    if (h === "a") { const all = this.ings.filter((i) => i.ids?.length).every((i) => i.checked); this.ings.forEach((i) => { i.checked = !all && !!i.ids?.length; }); return true; }
     if (h === "+" || h === "=") { this.addChecked(); return true; }
     if (k.name === "enter" || k.name === "right") { this.openIngredient(ing); return true; }
     if (k.name === "pagedown") { this.scroll += 8; return true; }
@@ -366,6 +371,8 @@ class RecipeView {
     this.list.draw(g, app, r.x, y, lw - 1, r.y + r.h - y, this.ings, (ing, _i, ry, sel) => {
       const bg = sel ? T.selHi : T.panel;
       g.fill(r.x, ry, lw - 1, 1, bg);
+      // A subheading, drawn like a menu section: no checkbox, nothing to put in the cart
+      if (ing.section) { g.textW(x, ry, ing.name, w, { fg: T.dim, bold: true, bg }); return; }
       const inCart = ing.product && store.qty(ing.product.id);
       g.text(x, ry, ing.checked ? "◼" : "◻", { fg: ing.checked ? T.lime : ing.ids?.length ? T.dim : T.mute, bg });
       g.textW(x + 2, ry, ing.name, w - 18, { fg: ing.ids?.length ? (sel ? T.white : T.text) : T.dim, bold: sel, bg });
