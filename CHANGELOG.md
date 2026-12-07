@@ -1,3 +1,8 @@
+## [0.1.4](https://github.com/vkustech/vkusvill-cli/compare/v0.1.3...v0.1.4) (2026-12-07)
+
+### Fixes & improvements
+* fix: fix mcp version header (#6) ([32a52a5](https://github.com/vkustech/vkusvill-cli/commit/32a52a5b4f18073fb655a7296dd4036219e92d1d))
+
 ## [0.1.3](https://github.com/vkustech/vkusvill-cli/compare/v0.1.2...v0.1.3) (2026-12-07)
 
 ### Fixes & improvements
