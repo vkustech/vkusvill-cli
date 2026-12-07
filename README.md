@@ -63,7 +63,7 @@ vv deals --quantity
 vv deals --personal                 # «6 скидок для меня»
 vv orders                           # заказы за 30 дней
 vv product 27695
-vv barcode 4607167640050
+vv barcode 4604087004041
 vv recipes тыква
 vv shops Речной вокзал
 vv cart add 27695 2

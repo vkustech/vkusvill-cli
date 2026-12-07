@@ -11,16 +11,26 @@ const SYSTEM32 = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32");
 let onBlocked = () => {};
 export function onUrlBlocked(fn) { onBlocked = fn; }
 
-// Opens only https links to known hosts. No shell is involved: on Windows `cmd /c start` would
-// interpret `&` and `|` inside the URL, so rundll32 gets the URL as a plain argument instead.
+// How a link is handed to the browser. No shell parses the URL anywhere.
+// Windows: `cmd /c start` would interpret `&` and `|`, and `rundll32 url.dll,FileProtocolHandler` cuts the URL
+// at MAX_PATH: a sign-in link (~370 chars) lost its `state` at character 260 and VkusVill refused it as invalid_state.
+// So PowerShell passes the URL to ShellExecute (Start-Process), which takes URLs up to 2083 chars. The URL
+// travels in an environment variable: it never becomes part of a command line or a script.
+export function openCommand(url, platform = process.platform) {
+  if (platform === "darwin") return ["open", [url], {}];
+  if (platform === "win32") {
+    return [POWERSHELL, ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "Start-Process -FilePath $env:VV_OPEN_URL"],
+      { env: { ...process.env, VV_OPEN_URL: url }, windowsHide: true }];
+  }
+  return ["xdg-open", [url], {}];
+}
+
+// Opens only https links to known hosts
 export function openUrl(url) {
   const safe = safeUrl(url, "open");
   if (!safe) { onBlocked(url); return false; }
-  const [cmd, args] =
-    process.platform === "darwin" ? ["open", [safe]]
-    : process.platform === "win32" ? [path.join(SYSTEM32, "rundll32.exe"), ["url.dll,FileProtocolHandler", safe]]
-    : ["xdg-open", [safe]];
-  try { spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref(); } catch {}
+  const [cmd, args, opts] = openCommand(safe);
+  try { spawn(cmd, args, { stdio: "ignore", detached: true, ...opts }).on("error", () => {}).unref(); } catch {}
   return true;
 }
 
