@@ -1,3 +1,8 @@
+## [0.1.3](https://github.com/vkustech/vkusvill-cli/compare/v0.1.2...v0.1.3) (2026-12-07)
+
+### Fixes & improvements
+* fix: send MCP-Protocol-Version header (#5) ([d667a8f](https://github.com/vkustech/vkusvill-cli/commit/d667a8fe51cf380bd4daa4b3f910db2daecd6652))
+
 ## [0.1.2](https://github.com/vkustech/vkusvill-cli/compare/v0.1.1...v0.1.2) (2026-11-01)
 
 ### Fixes & improvements
