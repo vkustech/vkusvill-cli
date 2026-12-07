@@ -221,8 +221,17 @@ function parseJSON(text, what) {
   try { return JSON.parse(text); } catch { throw new VVError(`ВкусВилл прислал некорректный ${what}`, "rpc"); }
 }
 
+// Sent with every request: the client skips `initialize`, and since December 2026 the server answers 400 to
+// requests without the header (Streamable HTTP transport, MCP 2025-06-18)
+const PROTOCOL_VERSION = "2025-06-18";
+
 async function post(body, token) {
-  const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "User-Agent": USER_AGENT };
+  const headers = {
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+    "MCP-Protocol-Version": PROTOCOL_VERSION,
+    "User-Agent": USER_AGENT,
+  };
   if (token && OFFICIAL) headers.Authorization = `Bearer ${token}`;
   try {
     // No redirects: one would carry the bearer token elsewhere

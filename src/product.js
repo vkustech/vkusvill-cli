@@ -135,6 +135,18 @@ export function fromSnapshot(raw) {
   };
 }
 
+// Recipe ingredients without markup. VkusVill puts subheadings into the same list ("<b>Для крема:</b>", no
+// quantity, no products): they come back as `section` rows, named without the tags and the colon
+export function ingredients(list) {
+  return (Array.isArray(list) ? list : []).flatMap((i) => {
+    const raw = String(i?.name ?? "");
+    const name = stripTags(raw);
+    if (!name) return [];
+    const section = !i.quantity && !i.ids?.length && (/<[^<>]+>/.test(raw) || name.endsWith(":"));
+    return [{ ...i, name: section ? name.replace(/\s*:$/, "") : name, section }];
+  });
+}
+
 export const rub = (n) => (n == null ? "—" : `${Math.round(n).toLocaleString("ru-RU").replace(/\u00a0|\u202f/g, " ")} ₽`);
 export const plural = (n, one, few, many) => {
   const m10 = n % 10, m100 = n % 100;

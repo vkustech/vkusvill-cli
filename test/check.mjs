@@ -179,5 +179,20 @@ await test("flag values do not leak into the search query", async () => {
   assert.ok(src.includes("VALUE_FLAGS"));
 });
 
+console.log("server data");
+await test("recipe subheadings become sections, not ingredients with tags", async () => {
+  const { ingredients } = await import("../src/product.js");
+  // As the live server sends it (December 2026)
+  const list = ingredients([
+    { name: "Мука", quantity: "235 г", ids: ["43204"] },
+    { name: "<b>Для шоколадного крема:</b>", quantity: null },
+    { name: "Сливки 30%", quantity: "200 мл", ids: ["1"] },
+    { name: "Вода", quantity: null },
+    { name: "<b></b>", quantity: null },
+  ]);
+  assert.deepEqual(list.map((i) => [i.name, i.section]), [["Мука", false], ["Для шоколадного крема", true], ["Сливки 30%", false], ["Вода", false]]);
+  assert.deepEqual(ingredients(null), []);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ", some failed" : ""}`);
 process.exit(process.exitCode ?? 0);

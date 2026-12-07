@@ -17,11 +17,17 @@ delete process.env.VV_TOKEN;
 
 // ——— Mock MCP server: answers as told, counts hits ———
 
-const S = { hits: 0, status: 200, retryAfter: null, times: [] };
+const S = { hits: 0, status: 200, retryAfter: null, times: [], protocol: [] };
 const server = http.createServer(async (req, res) => {
   for await (const _ of req);
   S.hits++;
   S.times.push(Date.now());
+  S.protocol.push(req.headers["mcp-protocol-version"]);
+  // Like mcp.vkusvill.ru: a request without the protocol version header is refused
+  if (!req.headers["mcp-protocol-version"]) {
+    res.writeHead(400, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32020, message: "Header mismatch: missing required header MCP-Protocol-Version" } }));
+  }
   if (S.status !== 200) {
     res.writeHead(S.status, S.retryAfter != null ? { "Retry-After": String(S.retryAfter) } : {});
     if (S.status === 429 && S.then200) { S.status = 200; S.retryAfter = null; }
@@ -40,12 +46,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let n = 0;
 const q = () => `q${++n}`;
 // Drops what the previous test left queued and clears the counters and the pause
-const fresh = () => { L.reset(); S.hits = 0; S.times = []; S.status = 200; S.retryAfter = null; S.then200 = false; };
+const fresh = () => { L.reset(); S.hits = 0; S.times = []; S.protocol = []; S.status = 200; S.retryAfter = null; S.then200 = false; };
 
 let passed = 0;
 const test = async (name, fn) => {
   try { await fn(); passed++; console.log(`  ✓ ${name}`); } catch (e) { console.log(`  ✗ ${name}\n    ${e.message}`); process.exitCode = 1; }
 };
+
+console.log("protocol");
+await test("every request names the MCP protocol version, or the server refuses it", async () => {
+  fresh();
+  await api.search(q());
+  assert.deepEqual(S.protocol, ["2025-06-18"]);
+});
 
 console.log("request limits");
 await test("background work takes at most 30 requests a minute and leaves the rest to the user", async () => {

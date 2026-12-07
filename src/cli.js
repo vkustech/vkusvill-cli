@@ -2,7 +2,7 @@
 
 import { qrMatrix } from "./ui/draw.js";
 import * as api from "./api.js";
-import { normalize, rub, compactNum, qtyText, lineTotal, plural } from "./product.js";
+import { normalize, rub, compactNum, qtyText, lineTotal, plural, ingredients } from "./product.js";
 import { store, CART_MAX, QTY_MAX } from "./store.js";
 import { padEnd, padStart } from "./term/width.js";
 import { openState } from "./views/shops.js";
@@ -101,7 +101,10 @@ export async function recipes(q, { json }) {
   out(`${green("◆")} ${bold("Рецепты")} ${dim(`· ${d.meta?.total ?? 0}`)}`);
   for (const r of d.items ?? []) {
     out(`${bold(r.name)}  ${dim([r.cooking_time?.name, r.complexity?.name, r.portions && `${r.portions} порц.`].filter(Boolean).join(" · "))}`);
-    out(dim(`  ${(r.ingredients ?? []).map((i) => i.name).join(", ")}`));
+    // Subheadings split the line: "Мука, Сахар · для крема: Сливки 30%, Сахарная пудра"
+    const line = ingredients(r.ingredients).reduce((s, i) =>
+      i.section ? `${s}${s ? " · " : ""}${i.name.toLowerCase()}: ` : `${s}${s && !s.endsWith(": ") ? ", " : ""}${i.name}`, "");
+    out(dim(`  ${line.trimEnd()}`));
   }
 }
 
