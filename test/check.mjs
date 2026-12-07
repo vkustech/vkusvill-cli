@@ -71,6 +71,21 @@ await test("the Windows opener does not go through cmd", () => {
   const src = readFileSync(new URL("../src/sys.js", import.meta.url), "utf8");
   assert.ok(!/["']cmd["']/.test(src));
 });
+await test("a long sign-in link reaches the Windows browser whole, never on a command line", async () => {
+  const { openCommand } = await import("../src/sys.js");
+  // Like a real sign-in link: `state` starts at character 260, where rundll32 used to cut it off
+  const url = "https://oauth.vkusvill.ru/oauth2/auth?response_type=code&client_id=5788537f-8dfb-4d9e-b86e-9edf618c5860"
+    + "&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback&scope=offline_access+catalog.search+purchase_history.read"
+    + "+discounts.view+recommendations.personalized&state=" + "s".repeat(22) + "&code_challenge=" + "c".repeat(43) + "&code_challenge_method=S256";
+  assert.ok(url.indexOf("state=") >= 259);
+  const [cmd, args, opts] = openCommand(url, "win32");
+  assert.match(cmd, /powershell\.exe$/i);
+  assert.ok(!/rundll32/i.test(cmd + args.join(" ")));
+  assert.ok(args.every((a) => !a.includes("vkusvill")), "the URL is not on the command line");
+  assert.equal(opts.env.VV_OPEN_URL, url);
+  assert.deepEqual(openCommand(url, "darwin").slice(0, 2), ["open", [url]]);
+  assert.deepEqual(openCommand(url, "linux").slice(0, 2), ["xdg-open", [url]]);
+});
 
 console.log("downloads");
 await test("bodies are cut off at the cap while streaming, with or without Content-Length", async () => {
